@@ -1,0 +1,203 @@
+{
+  "name": "My workflow 2",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4d1edca6-73b8-41c7-ba9b-265d6b100194",
+              "name": "Pipeline",
+              "value": "revenue_daily",
+              "type": "string"
+            },
+            {
+              "id": "bdd1bb33-cf7b-4ab9-9cd2-f8b6d7952939",
+              "name": "Status",
+              "value": "Failed",
+              "type": "string"
+            },
+            {
+              "id": "51e4f35e-994e-4772-a2e0-6cc759b712bd",
+              "name": "logs",
+              "value": "column price does not exist",
+              "type": "string"
+            },
+            {
+              "id": "ade25b54-9b85-455a-8f01-a54532a733a8",
+              "name": "last_change",
+              "value": "renamed to price_usd",
+              "type": "string"
+            },
+            {
+              "id": "0a16459f-1a2e-48a0-a177-e2c9d5f24236",
+              "name": "Impact",
+              "value": "revenue dashboard incomplete",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        0
+      ],
+      "id": "8766b201-9a0d-43fd-915b-686ea3e7fa13",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "const log = ($json.logs || \"\").toLowerCase();\nconst change = ($json.last_change || \"\").toLowerCase();\n\nlet failure_type = \"unknown\";\nlet cause = \"unknown\";\n\n// Detect schema issues\nif (log.includes(\"column\") && log.includes(\"not exist\")) {\n  failure_type = \"schema mismatch\";\n\n  if (change.includes(\"renamed\")) {\n    cause = \"column renamed recently\";\n  }\n}\n\n// Detect API failure\nif (log.includes(\"timeout\")) {\n  failure_type = \"api failure\";\n  cause = \"upstream API not responding\";\n}\n\nreturn [{\n  json: {\n    ...$json,\n    failure_type,\n    cause\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "61cd33ce-cf8f-42ee-b62e-6714f68d6b7b",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "HTTP-Referer",
+              "value": "http://localhost"
+            },
+            {
+              "name": "X-Title",
+              "value": "PipelineIQ"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"openai/gpt-oss-120b\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"You are a senior data engineer.\\n\\nAnalyze ONLY this pipeline failure.\\nBe concise. No general explanations.\\n\\nPipeline: {{$json.pipeline}}\\nStatus: {{$json.status}}\\nFailure Type: {{$json.failure_type}}\\nCause: {{$json.cause}}\\nLogs: {{$json.logs}}\\nImpact: {{$json.impact}}\\n\\nRespond like this:\\n\\nIssue:\\nRoot Cause:\\nImpact:\\nFix:\\nAction:\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        832,
+        16
+      ],
+      "id": "27fb0946-e8c7-4bc6-8d46-d6d4b91c7102",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c853f1a6-8c2e-41be-9dcb-264ee1068a16",
+              "name": "final_answer",
+              "value": "={{$json[\"choices\"][0][\"message\"][\"content\"]}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        16
+      ],
+      "id": "8b936c31-1665-47d5-9c9f-96df8717624d",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pipelineiq",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "bd6bfb8a-1655-472f-85a9-5e1b4a66b48c",
+      "name": "Webhook",
+      "webhookId": "3752ef1f-4e29-40e2-bf25-90cf0dc6bf9b"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d6a6ee66-b232-4488-ae21-2a53db184046",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "bd433ba0eeff0b16e2c7275bdcb1f162be4eb8aef5d7790596148aa1055f475b"
+  },
+  "id": "xmaEzQli9O8cbNNW",
+  "tags": []
+}
